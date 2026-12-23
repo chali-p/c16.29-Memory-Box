@@ -34,6 +34,7 @@ import {
   resolveProductSaleState,
   sanitizeStrictNewPin,
 } from '../data/inventory';
+import { buildCardShareUrl } from '../lib/cardLinks';
 import {
   checkPinAvailable,
   checkSlipUsed,
@@ -572,7 +573,7 @@ export function CartCheckoutDrawer({
   };
 
   const copyCardLink = (code: string) => {
-    const url = `${window.location.origin}/?code=${code}`;
+    const url = buildCardShareUrl(code);
     navigator.clipboard.writeText(url).catch(() => {});
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 1600);

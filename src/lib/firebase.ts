@@ -60,6 +60,7 @@ import {
   type FrameCharmsMap,
   type FramePlacedCharm,
   type FrameStyle,
+  type FreeChristmasThemePreset,
   type GroupMessageEntry,
   type InventoryItem,
   type InventorySku,
@@ -78,6 +79,7 @@ const CUSTOM_CONFIG_KEY = 'c1629_custom_firebase_config';
 const DEMO_MODE_KEY = 'c1629_demo_mode';
 const LOCAL_SETTINGS_KEY = 'c1629_local_settings';
 const LOCAL_CARDS_KEY = 'c1629_local_cards';
+const LOCAL_FREE_CARDS_KEY = 'c1629_local_free_cards';
 const LOCAL_SLIPS_KEY = 'c1629_local_slips';
 const LOCAL_INVENTORY_KEY = 'c1629_local_inventory';
 
@@ -569,12 +571,15 @@ function parseCardDoc(code: string, data: Record<string, unknown>): MemoryCard {
     typeof data.addon_serial === 'string' && data.addon_serial.trim()
       ? data.addon_serial.trim().slice(0, 24)
       : undefined;
+  const transRefStr = data.trans_ref ? String(data.trans_ref) : undefined;
+  const isFreeCard = Boolean(data.is_free_card) || Boolean(transRefStr?.startsWith('FREE_XMAS_'));
   return {
     code: String(data.code ?? code),
     edition,
     category: isValidCategory(data.category) ? data.category : undefined,
     status: data.status === 'completed' ? 'completed' : 'paid',
     is_completed: Boolean(data.is_completed),
+    ...(isFreeCard ? { is_free_card: true } : {}),
     recipient_name: String(data.recipient_name ?? ''),
     sender_name: String(data.sender_name ?? ''),
     message: String(data.message ?? ''),
@@ -1671,3 +1676,206 @@ export async function deleteCardByCode(code: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// --- Free Christmas Gift Campaign Cards (/free_cards/{freeId}) ---
+
+const FREE_CARD_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function sanitizeFreeCardId(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+}
+
+export function isValidFreeCardId(raw: string): boolean {
+  return /^[A-Z0-9]{6,16}$/.test(raw);
+}
+
+function generateFreeCardId(): string {
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += FREE_CARD_ALPHABET[Math.floor(Math.random() * FREE_CARD_ALPHABET.length)];
+  }
+  return `XM${suffix}`;
+}
+
+function isValidFreeThemePreset(val: unknown): val is FreeChristmasThemePreset {
+  return val === 'santa_cozy' || val === 'reindeer_cocoa' || val === 'winter_star';
+}
+
+function readLocalFreeCards(): Record<string, MemoryCard> {
+  try {
+    const raw = localStorage.getItem(LOCAL_FREE_CARDS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, MemoryCard>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalFreeCards(cards: Record<string, MemoryCard>) {
+  localStorage.setItem(LOCAL_FREE_CARDS_KEY, JSON.stringify(cards));
+}
+
+function mapFreeCardDoc(freeId: string, data: Record<string, unknown>): MemoryCard {
+  const bearCustomization = sanitizeBearCustomization(data.bear_customization);
+  const preset = isValidFreeThemePreset(data.theme_preset) ? data.theme_preset : 'santa_cozy';
+  return {
+    code: String(data.id ?? freeId),
+    edition: 'christmas',
+    category: 'seasonal',
+    status: 'completed',
+    is_completed: true,
+    is_free_card: true,
+    free_theme_preset: preset,
+    recipient_name: String(data.recipient_name ?? '').slice(0, 100),
+    sender_name: String(data.sender_name ?? '').slice(0, 100),
+    message: String(data.message ?? '').slice(0, 800),
+    images: [],
+    ...(bearCustomization ? { bear_customization: bearCustomization } : {}),
+    created_at: toMillis(data.created_at),
+    completed_at: toMillis(data.created_at),
+  };
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  return msg.includes('permission') || msg.includes('insufficient') || msg.includes('permission-denied');
+}
+
+export async function createFreeChristmasCard(params: {
+  sender_name: string;
+  recipient_name: string;
+  message: string;
+  theme_preset: FreeChristmasThemePreset;
+  bear_customization: BearCustomization;
+}): Promise<{ card: MemoryCard; shareType: 'free' | 'code' }> {
+  const sender = params.sender_name.trim().slice(0, 100);
+  const recipient = params.recipient_name.trim().slice(0, 100);
+  const message = params.message.trim().slice(0, 800);
+  if (!sender || !recipient || !message) {
+    throw new Error('กรุณากรอกชื่อผู้ส่ง ชื่อผู้รับ และข้อความอวยพรให้ครบถ้วน');
+  }
+
+  const preset: FreeChristmasThemePreset = isValidFreeThemePreset(params.theme_preset)
+    ? params.theme_preset
+    : 'santa_cozy';
+  const cleanBear = sanitizeBearCustomization(params.bear_customization) ?? {
+    hat: 'santa',
+    face: 'none',
+    top: 'none',
+    neck: 'red_scarf',
+    prop: 'candy_cane',
+  };
+  const now = Date.now();
+  const freeId = generateFreeCardId();
+
+  if (isDemoModeEnabled()) {
+    const local = readLocalFreeCards();
+    const card: MemoryCard = {
+      code: freeId,
+      edition: 'christmas',
+      category: 'seasonal',
+      status: 'completed',
+      is_completed: true,
+      is_free_card: true,
+      free_theme_preset: preset,
+      recipient_name: recipient,
+      sender_name: sender,
+      message,
+      images: [],
+      bear_customization: cleanBear,
+      created_at: now,
+      completed_at: now,
+    };
+    local[freeId] = card;
+    writeLocalFreeCards(local);
+    return { card, shareType: 'free' };
+  }
+
+  const path = `free_cards/${freeId}`;
+  try {
+    await setDoc(doc(db, 'free_cards', freeId), {
+      id: freeId,
+      edition: 'christmas',
+      theme_preset: preset,
+      recipient_name: recipient,
+      sender_name: sender,
+      message,
+      bear_customization: cleanBear,
+      is_free_card: true,
+      created_at: serverTimestamp(),
+    });
+
+    const card: MemoryCard = {
+      code: freeId,
+      edition: 'christmas',
+      category: 'seasonal',
+      status: 'completed',
+      is_completed: true,
+      is_free_card: true,
+      free_theme_preset: preset,
+      recipient_name: recipient,
+      sender_name: sender,
+      message,
+      images: [],
+      bear_customization: cleanBear,
+      created_at: now,
+      completed_at: now,
+    };
+    return { card, shareType: 'free' };
+  } catch (error) {
+    // If updated firestore.rules for /free_cards has not been deployed yet on this project,
+    // persist seamlessly into existing /cards + /used_slips (FREE_XMAS_...) with 0 THB.
+    if (isPermissionDeniedError(error)) {
+      const code = await findRandomAvailablePin();
+      const transRef = `FREE_XMAS_${code}_${Date.now().toString(36).toUpperCase()}`.slice(0, 120);
+      await reserveCardsWithSlip({
+        items: [
+          {
+            code,
+            edition: 'christmas',
+            category: 'seasonal',
+            bear_customization: cleanBear,
+          },
+        ],
+        transRef,
+        amount: 0,
+        shippingFee: 0,
+      });
+      const completed = await completeCard({
+        code,
+        recipient_name: recipient,
+        sender_name: sender,
+        message,
+        images: [],
+      });
+      return {
+        card: {
+          ...completed,
+          is_free_card: true,
+          free_theme_preset: preset,
+        },
+        shareType: 'code',
+      };
+    }
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchFreeCardById(rawId: string): Promise<MemoryCard | null> {
+  const cleanId = sanitizeFreeCardId(rawId);
+  if (!isValidFreeCardId(cleanId)) return null;
+
+  if (isDemoModeEnabled()) {
+    const local = readLocalFreeCards();
+    return local[cleanId] ?? null;
+  }
+
+  const path = `free_cards/${cleanId}`;
+  try {
+    const snap = await getDoc(doc(db, 'free_cards', cleanId));
+    if (!snap.exists()) return null;
+    return mapFreeCardDoc(cleanId, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+

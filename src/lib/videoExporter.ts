@@ -255,6 +255,34 @@ export async function exportMemoryCardVideo(params: {
         const nextAlpha = (frac - (1 - fadeWindow)) / fadeWindow;
         drawPhotoItem(nextIdx, nextAlpha);
       }
+    } else {
+      const winGrad = ctx.createRadialGradient(
+        photoX + imgSize / 2,
+        photoY + imgSize * 0.42,
+        40,
+        photoX + imgSize / 2,
+        photoY + imgSize / 2,
+        imgSize * 0.72,
+      );
+      winGrad.addColorStop(0, '#FFFDF9');
+      winGrad.addColorStop(1, '#EFE5D8');
+      ctx.fillStyle = winGrad;
+      ctx.fillRect(photoX, photoY, imgSize, imgSize);
+      if (bearImg) {
+        const bSize = 420;
+        const floatY = Math.sin(elapsedSec * 2.2) * 10;
+        ctx.drawImage(
+          bearImg,
+          photoX + (imgSize - bSize) / 2,
+          photoY + (imgSize - bSize) / 2 - 20 + floatY,
+          bSize,
+          bSize,
+        );
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pal.cardBg;
+      ctx.font = '600 34px "Fraunces", "Noto Sans Thai", serif';
+      ctx.fillText(festival.shortGreeting, photoX + imgSize / 2, photoY + imgSize - 56);
     }
     ctx.restore();
 
@@ -317,7 +345,11 @@ export async function exportMemoryCardVideo(params: {
     // Subtle footer brand
     ctx.fillStyle = `${pal.cardText}80`;
     ctx.font = '400 22px "DM Sans", sans-serif';
-    ctx.fillText('c16.29 | Memory Box', W / 2, H - 102);
+    ctx.fillText(
+      card.is_free_card ? 'Created with c16.29 | Memory Christmas Box' : 'c16.29 | Memory Box',
+      W / 2,
+      H - 102,
+    );
   };
 
   return new Promise((resolve, reject) => {

@@ -453,6 +453,70 @@
         }
       },
       "required": ["sku", "limit", "sold", "updated_at"]
+    },
+    "FreeCard": {
+      "title": "FreeCard",
+      "description": "Free Christmas Gift campaign digital greeting card stored separately from paid PIN cards.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{6,16}$",
+          "description": "Unique shareable alphanumeric free card document ID."
+        },
+        "edition": {
+          "type": "string",
+          "enum": ["christmas"],
+          "description": "Festival edition for free Christmas gift campaign."
+        },
+        "theme_preset": {
+          "type": "string",
+          "enum": ["santa_cozy", "reindeer_cocoa", "winter_star"],
+          "description": "Selected basic Merry Christmas bear theme preset."
+        },
+        "recipient_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Name of the card recipient."
+        },
+        "sender_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Name of the card sender."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800,
+          "description": "Christmas greeting message written by the sender."
+        },
+        "bear_customization": {
+          "type": "object",
+          "description": "Basic Merry Christmas BearMascot wardrobe selection."
+        },
+        "is_free_card": {
+          "type": "boolean",
+          "description": "Always true for free campaign cards."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the free card was created."
+        }
+      },
+      "required": [
+        "id",
+        "edition",
+        "recipient_name",
+        "sender_name",
+        "message",
+        "is_free_card",
+        "created_at"
+      ]
     }
   },
   "firestore": {
@@ -463,6 +527,10 @@
     "/cards/{code}": {
       "schema": { "$ref": "#/entities/MemoryCard" },
       "description": "Memory card documents keyed by exact 4-character PIN."
+    },
+    "/free_cards/{freeId}": {
+      "schema": { "$ref": "#/entities/FreeCard" },
+      "description": "Free Christmas campaign greeting card documents keyed by alphanumeric share ID."
     },
     "/inventory/{sku}": {
       "schema": { "$ref": "#/entities/InventoryItem" },

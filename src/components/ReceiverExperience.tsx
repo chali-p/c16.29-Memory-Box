@@ -33,6 +33,7 @@ import { OpenWardrobeScene } from './OpenWardrobeScene';
 interface ReceiverExperienceProps {
   card: MemoryCard;
   onBackHome: () => void;
+  onCreateFreeCard?: () => void;
 }
 
 type Stage = 1 | 2 | 3;
@@ -62,10 +63,11 @@ function pad2(n: number): string {
 
 const CAPSULE_COLORS = ['#F2A6B8', '#98C9B7', '#F6D186', '#B9AEE6', '#F4B69C'];
 
-export function ReceiverExperience({ card, onBackHome }: ReceiverExperienceProps) {
+export function ReceiverExperience({ card, onBackHome, onCreateFreeCard }: ReceiverExperienceProps) {
   const festival = getFestival(card.edition);
   const pal = festival.palette;
 
+  const isFreeCard = Boolean(card.is_free_card || card.trans_ref?.startsWith('FREE_XMAS_'));
   const isWallpaper = card.edition === 'wallpaper';
   const isGachapon = card.edition === 'gachapon_coupon';
   const isTimeCapsule = card.edition === 'time_capsule';
@@ -1124,8 +1126,41 @@ export function ReceiverExperience({ card, onBackHome }: ReceiverExperienceProps
                           }}
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs text-neutral-400">
-                          c16.29
+                        <div
+                          className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden p-4 text-center"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 50% 35%, #FFFDF9 0%, #F5EBE0 55%, #E8DDD0 100%)',
+                          }}
+                        >
+                          <div
+                            className="pointer-events-none absolute inset-0 opacity-60"
+                            aria-hidden="true"
+                          >
+                            <span
+                              className="absolute left-[16%] top-[18%] h-2 w-2 rounded-full"
+                              style={{ backgroundColor: pal.gold }}
+                            />
+                            <span
+                              className="absolute right-[18%] top-[22%] h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: pal.heart }}
+                            />
+                            <span
+                              className="absolute left-[22%] bottom-[26%] h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: pal.heart }}
+                            />
+                            <span
+                              className="absolute right-[20%] bottom-[24%] h-2 w-2 rounded-full"
+                              style={{ backgroundColor: pal.gold }}
+                            />
+                          </div>
+                          <BearMascot festival={festival} outfit={outfit} size={156} />
+                          <span
+                            className="mt-1 font-display text-xs font-semibold tracking-wide"
+                            style={{ color: pal.cardBg }}
+                          >
+                            {festival.shortGreeting}
+                          </span>
                         </div>
                       )}
                     </AnimatePresence>
@@ -1278,6 +1313,33 @@ export function ReceiverExperience({ card, onBackHome }: ReceiverExperienceProps
                   )}
                 </button>
               </div>
+
+              {/* Watermark & Share-Forward CTA for Free Christmas Gift Cards */}
+              {isFreeCard && (
+                <div className="mt-6 flex flex-col items-center gap-1.5 px-5 text-center">
+                  <p className="text-[11px] font-medium tracking-wide opacity-70">
+                    Created with c16.29 | Memory Christmas Box
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playerRef.current?.stop();
+                      if (onCreateFreeCard) {
+                        onCreateFreeCard();
+                      } else {
+                        onBackHome();
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-4 py-1.5 text-xs font-medium transition-colors hover:bg-white/20"
+                    style={{ color: pal.gold, border: `1px solid ${pal.gold}45` }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span className="underline underline-offset-4">
+                      อยากทำการ์ดแบบนี้ส่งต่อฟรี? กดที่นี่
+                    </span>
+                  </button>
+                </div>
+              )}
             </motion.section>
           )}
         </AnimatePresence>

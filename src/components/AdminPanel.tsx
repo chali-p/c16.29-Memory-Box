@@ -29,7 +29,7 @@ import {
   HOME_FESTIVALS,
   SINGLE_CARD_EDITIONS,
 } from '../data/festivals';
-import { buildAdminPreviewCard } from '../data/previewCards';
+import { buildAdminPreviewCard, buildAdminSenderPreviewCard } from '../data/previewCards';
 import {
   getActiveSeasonWindow,
   getBangkokDateParts,
@@ -70,6 +70,7 @@ import {
   signOutAdmin,
   type CustomFirebaseConfig,
 } from '../lib/firebase';
+import { buildCardShareUrl, buildReceiverOpenUrl } from '../lib/cardLinks';
 import { compressImageFile } from '../lib/imageCompression';
 import {
   generateBatchHandwritableTagsPng,
@@ -97,6 +98,7 @@ import { KeychainMockup } from './KeychainMockup';
 import { PlushBearMockup } from './PlushBearMockup';
 import { ProductZoomLightbox } from './ProductZoomLightbox';
 import { ReceiverExperience } from './ReceiverExperience';
+import { SenderCreator } from './SenderCreator';
 import { AnnualStickerBearSvg, StickerSheetMockup } from './StickerSheetMockup';
 import { WhiteTeeMockup } from './WhiteTeeMockup';
 
@@ -131,7 +133,9 @@ export function AdminPanel({
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [demoMode, setDemoMode] = useState(isDemoModeEnabled);
   const [tab, setTab] = useState<'store' | 'cards' | 'tshirt' | 'preview' | 'firebase'>('store');
+  const [previewRole, setPreviewRole] = useState<'receiver' | 'sender'>('receiver');
   const [previewCard, setPreviewCard] = useState<MemoryCard | null>(null);
+  const [senderPreviewCard, setSenderPreviewCard] = useState<MemoryCard | null>(null);
   const [timeCapsuleLockedPreview, setTimeCapsuleLockedPreview] = useState(false);
 
   // Store config draft
@@ -438,7 +442,7 @@ export function AdminPanel({
     setExportingKey('batch_tags');
     setCardsError('');
     try {
-      const receiverOpenUrl = `${window.location.origin}/?open=1`;
+      const receiverOpenUrl = buildReceiverOpenUrl();
       const dataUrl = await generateBatchHandwritableTagsPng(receiverOpenUrl);
       triggerDownload(dataUrl, 'c1629-batch-handwritable-tags-a4.png');
     } catch {
@@ -462,7 +466,7 @@ export function AdminPanel({
         teeEditionYear: card.tee_edition_year,
         customText: card.bear_customization?.customText,
         festival: getFestival(card.edition),
-        receiverUrl: `${window.location.origin}/?open=1`,
+        receiverUrl: buildReceiverOpenUrl(),
         bearSvg,
       });
       if (mode === 'print') {
@@ -486,7 +490,7 @@ export function AdminPanel({
       const dataUrl = await generateKeychainTagPng({
         code: card.code,
         editionYear: year,
-        receiverUrl: `${window.location.origin}/?code=${card.code}`,
+        receiverUrl: buildCardShareUrl(card.code),
         recipientName: card.shipping_info?.name || card.recipient_name,
       });
       triggerDownload(dataUrl, `c1629-keychain-tag-${card.code}-${year}.png`);
@@ -507,7 +511,7 @@ export function AdminPanel({
         code: card.code,
         editionYear: year,
         editionSerial: card.edition_serial,
-        receiverUrl: `${window.location.origin}/?code=${card.code}`,
+        receiverUrl: buildCardShareUrl(card.code),
         recipientName: card.shipping_info?.name || card.recipient_name,
       });
       triggerDownload(dataUrl, `c1629-plush-necktag-${card.code}-${year}.png`);
@@ -532,7 +536,7 @@ export function AdminPanel({
         code: card.code,
         stickerStyle: style,
         editionYear: year,
-        receiverUrl: `${window.location.origin}/?code=${card.code}`,
+        receiverUrl: buildCardShareUrl(card.code),
         bearSvg,
       });
       triggerDownload(dataUrl, `c1629-sticker-a6-${card.code}.png`);
@@ -2225,7 +2229,7 @@ export function AdminPanel({
                               type="button"
                               onClick={() => {
                                 navigator.clipboard
-                                  .writeText(`${window.location.origin}/?code=${c.code}`)
+                                  .writeText(buildCardShareUrl(c.code))
                                   .catch(() => {});
                                 setCopiedCode(c.code);
                                 window.setTimeout(() => setCopiedCode(null), 1500);
@@ -3048,34 +3052,80 @@ export function AdminPanel({
                     ทดลองเล่นการ์ดทุกแบบ (Admin Playground)
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: pal.muted }}>
-                    กดเปิดเล่นประสบการณ์ผู้รับจริงได้ครบทุกรุ่น (แม้รุ่นที่ปิดขายหรือซ่อนไว้หน้าร้าน) · ไม่ตัดสต็อกและไม่บันทึกข้อมูลลงฐานข้อมูลค่ะ
+                    สลับดูได้ทั้งมุมมองผู้รับเปิดการ์ด และมุมมองผู้ส่งหลังชำระเงินเสร็จ (กรอกข้อมูล &amp; สร้างลิงก์ส่งเพื่อน) · ไม่บันทึกข้อมูลลงฐานข้อมูลค่ะ
                   </p>
                 </div>
 
-                <div
-                  className="inline-flex items-center gap-1 rounded-xl p-1 shrink-0"
-                  style={{ backgroundColor: pal.surface, border: `1px solid ${pal.border}` }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setTimeCapsuleLockedPreview(false)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-all whitespace-nowrap ${
-                      !timeCapsuleLockedPreview ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
-                    }`}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Role Switcher: Receiver vs Post-Purchase Sender */}
+                  <div
+                    className="inline-flex items-center gap-1 rounded-xl p-1 shrink-0"
+                    style={{ backgroundColor: pal.surface, border: `1px solid ${pal.border}` }}
                   >
-                    ไทม์แคปซูล: เปิดเล่นเลย
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTimeCapsuleLockedPreview(true)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-all whitespace-nowrap ${
-                      timeCapsuleLockedPreview ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
-                    }`}
-                  >
-                    ไทม์แคปซูล: ทดสอบจอล็อก
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRole('receiver')}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all whitespace-nowrap ${
+                        previewRole === 'receiver' ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      มุมมองผู้รับ (เปิดการ์ด)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRole('sender')}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all whitespace-nowrap ${
+                        previewRole === 'sender' ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      มุมมองผู้ส่ง (หลังซื้อ / ส่งลิงก์)
+                    </button>
+                  </div>
+
+                  {previewRole === 'receiver' && (
+                    <div
+                      className="inline-flex items-center gap-1 rounded-xl p-1 shrink-0"
+                      style={{ backgroundColor: pal.surface, border: `1px solid ${pal.border}` }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setTimeCapsuleLockedPreview(false)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-all whitespace-nowrap ${
+                          !timeCapsuleLockedPreview ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
+                        }`}
+                      >
+                        ไทม์แคปซูล: เปิดเล่นเลย
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTimeCapsuleLockedPreview(true)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-all whitespace-nowrap ${
+                          timeCapsuleLockedPreview ? 'bg-white shadow-2xs' : 'opacity-65 hover:opacity-100'
+                        }`}
+                      >
+                        ไทม์แคปซูล: ทดสอบจอล็อก
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {previewRole === 'sender' && (
+                <div
+                  className="rounded-2xl p-4 text-xs space-y-2"
+                  style={{ backgroundColor: pal.surface, border: `1px solid ${pal.border}` }}
+                >
+                  <p className="font-semibold" style={{ color: pal.ink }}>
+                    สรุปช่องข้อมูลที่ลูกค้าต้องกรอกหลังซื้อเสร็จ (ก่อนสร้างลิงก์ส่งเพื่อน):
+                  </p>
+                  <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" style={{ color: pal.muted }}>
+                    <li>• <strong>การ์ดทุกแบบ:</strong> รูปโพลารอยด์ (1–5 รูป · ลาก/ซูมได้), ชื่อผู้รับ, ชื่อผู้ส่ง, ข้อความอวยพร (สูงสุด 800 ตัวอักษร)</li>
+                    <li>• <strong>กาชาปอง:</strong> เพิ่มช่องกรอกคูปองพิเศษ (1–5 ใบ)</li>
+                    <li>• <strong>ไทม์แคปซูล / นับถอยหลัง:</strong> เพิ่มช่องตั้งวัน-เวลาปลดล็อก หรือชื่อวันสำคัญ &amp; เวลานับถอยหลัง</li>
+                    <li>• <strong>การ์ดกลุ่มเพื่อน / วอลเปเปอร์:</strong> การ์ดกลุ่มเพิ่มข้อความเพื่อนได้สูงสุด 20 คน &amp; กดชวนเพื่อน · ส่วนวอลเปเปอร์ใส่แค่ชื่อ (ไม่ต้องอัปโหลดรูป)</li>
+                  </ul>
+                </div>
+              )}
             </div>
 
             {(
@@ -3139,13 +3189,17 @@ export function AdminPanel({
                       <button
                         key={fest.id}
                         type="button"
-                        onClick={() =>
-                          setPreviewCard(
-                            buildAdminPreviewCard(fest.id, {
-                              timeCapsuleLocked: timeCapsuleLockedPreview,
-                            }),
-                          )
-                        }
+                        onClick={() => {
+                          if (previewRole === 'sender') {
+                            setSenderPreviewCard(buildAdminSenderPreviewCard(fest.id));
+                          } else {
+                            setPreviewCard(
+                              buildAdminPreviewCard(fest.id, {
+                                timeCapsuleLocked: timeCapsuleLockedPreview,
+                              }),
+                            );
+                          }
+                        }}
                         className="group flex flex-col overflow-hidden rounded-2xl bg-white text-left transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2"
                         style={{ border: `1px solid ${pal.border}` }}
                       >
@@ -3179,7 +3233,9 @@ export function AdminPanel({
                             style={{ backgroundColor: fest.palette.cardBg }}
                           >
                             <Play className="h-3 w-3 fill-current" />
-                            <span>ทดลองเล่น</span>
+                            <span>
+                              {previewRole === 'sender' ? 'ดูหน้าหลังซื้อ / ส่งลิงก์' : 'ทดลองเล่น'}
+                            </span>
                           </span>
                         </div>
                       </button>
@@ -3332,7 +3388,7 @@ export function AdminPanel({
             className="fixed bottom-4 left-1/2 z-[110] flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#24211F]/92 px-3.5 py-2 text-xs text-white shadow-xl backdrop-blur-md"
           >
             <span className="truncate font-medium">
-              ทดลองเล่น · {getFestival(previewCard.edition).nameTh}
+              มุมมองผู้รับ · {getFestival(previewCard.edition).nameTh}
             </span>
             {previewCard.edition === 'time_capsule' && (
               <button
@@ -3351,7 +3407,64 @@ export function AdminPanel({
             )}
             <button
               type="button"
+              onClick={() => {
+                const ed = previewCard.edition;
+                setPreviewCard(null);
+                setSenderPreviewCard(buildAdminSenderPreviewCard(ed));
+              }}
+              className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition-colors whitespace-nowrap shrink-0"
+            >
+              สลับดูมุมมองผู้ส่ง
+            </button>
+            <button
+              type="button"
               onClick={() => setPreviewCard(null)}
+              aria-label="ปิดตัวอย่างกลับหน้าตั้งค่า"
+              className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24211F] hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>กลับหน้าตั้งค่า</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Interactive Post-Purchase Sender Preview Overlay for Admin */}
+      {senderPreviewCard && (
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#FAF6F0]">
+          <SenderCreator
+            key={senderPreviewCard.edition}
+            card={senderPreviewCard}
+            previewMode
+            onCompleted={(completed) => {
+              setSenderPreviewCard(null);
+              setPreviewCard(completed);
+            }}
+            onBackHome={() => setSenderPreviewCard(null)}
+          />
+
+          <div
+            className="fixed bottom-4 left-1/2 z-[110] flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#24211F]/92 px-3.5 py-2 text-xs text-white shadow-xl backdrop-blur-md"
+          >
+            <span className="truncate font-medium">
+              มุมมองผู้ส่งหลังซื้อ · {getFestival(senderPreviewCard.edition).nameTh}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const ed = senderPreviewCard.edition;
+                setSenderPreviewCard(null);
+                setPreviewCard(
+                  buildAdminPreviewCard(ed, { timeCapsuleLocked: timeCapsuleLockedPreview }),
+                );
+              }}
+              className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition-colors whitespace-nowrap shrink-0"
+            >
+              สลับดูมุมมองผู้รับ
+            </button>
+            <button
+              type="button"
+              onClick={() => setSenderPreviewCard(null)}
               aria-label="ปิดตัวอย่างกลับหน้าตั้งค่า"
               className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24211F] hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
             >

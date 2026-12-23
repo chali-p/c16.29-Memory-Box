@@ -238,12 +238,16 @@ export interface InventoryItem {
   updated_at?: number;
 }
 
+export type FreeChristmasThemePreset = 'santa_cozy' | 'reindeer_cocoa' | 'winter_star';
+
 export interface MemoryCard {
   code: string;
   edition: FestivalId;
   category?: FestivalCategory;
   status: 'paid' | 'completed';
   is_completed: boolean;
+  is_free_card?: boolean;
+  free_theme_preset?: FreeChristmasThemePreset;
   recipient_name: string;
   sender_name: string;
   message: string;
@@ -322,6 +326,7 @@ export type AppView =
   | { type: 'home' }
   | { type: 'receiver_entry' }
   | { type: 'card'; code: string }
+  | { type: 'free_card'; freeId: string }
   | { type: 'admin' };
 
 export enum OperationType {

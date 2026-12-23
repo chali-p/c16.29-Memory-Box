@@ -17,6 +17,7 @@ service cloud.firestore {
     function isAdmin() {
       return isVerifiedEmail() && (
         request.auth.token.email == 'yencha8210@gmail.com' ||
+        request.auth.token.email == 'chali6939p@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -25,6 +26,9 @@ service cloud.firestore {
     }
     function isValidPin(code) {
       return code is string && code.size() == 4 && code.matches('^[A-Z0-9]{4}$');
+    }
+    function isValidFreeCardId(freeId) {
+      return freeId is string && freeId.size() >= 6 && freeId.size() <= 16 && freeId.matches('^[A-Z0-9]{6,16}$');
     }
     function isValidInventorySku(sku) {
       return sku is string && sku in [
@@ -297,6 +301,25 @@ service cloud.firestore {
         data.verified_at is timestamp;
     }
 
+    function isValidFreeCard(data, freeId) {
+      return data.keys().hasAll([
+          'id', 'edition', 'recipient_name', 'sender_name', 'message', 'is_free_card', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'edition', 'theme_preset', 'recipient_name', 'sender_name', 'message',
+          'bear_customization', 'is_free_card', 'created_at'
+        ]) &&
+        isValidFreeCardId(data.id) && data.id == freeId &&
+        data.edition == 'christmas' &&
+        (!('theme_preset' in data) || data.theme_preset in ['santa_cozy', 'reindeer_cocoa', 'winter_star']) &&
+        data.recipient_name is string && data.recipient_name.size() >= 1 && data.recipient_name.size() <= 100 &&
+        data.sender_name is string && data.sender_name.size() >= 1 && data.sender_name.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 800 &&
+        (!('bear_customization' in data) || isValidBearCustomization(data.bear_customization)) &&
+        data.is_free_card == true &&
+        data.created_at is timestamp;
+    }
+
     // --- Collection: settings ---
     match /settings/{docId} {
       allow get: if docId == 'store_config';
@@ -399,6 +422,22 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidInventorySku(sku) && isAdmin();
+    }
+
+    // --- Collection: free_cards (Free Christmas Gift Campaign Cards) ---
+    match /free_cards/{freeId} {
+      // Single-doc lookup by exact share ID; listing all free cards restricted to admins.
+      allow get: if isValidFreeCardId(freeId);
+      allow list: if isAdmin();
+      allow create: if isValidFreeCardId(freeId) &&
+        isValidFreeCard(incoming(), freeId) &&
+        incoming().created_at == request.time;
+      allow update: if isAdmin() &&
+        isValidFreeCardId(freeId) &&
+        isValidFreeCard(incoming(), freeId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at;
+      allow delete: if isValidFreeCardId(freeId) && isAdmin();
     }
 
     // --- Collection: admins ---

@@ -19,8 +19,10 @@ import {
   Users,
   ZoomIn,
 } from 'lucide-react';
-import { getFestival } from '../data/festivals';
+import { DEMO_SAMPLE_CARD, getFestival } from '../data/festivals';
+import { buildCardShareUrl, buildReceiverOpenUrl } from '../lib/cardLinks';
 import { completeCard, fetchCardByCode, saveGroupCardDraft, uploadCardPhoto } from '../lib/firebase';
+import { compressImageFile } from '../lib/imageCompression';
 import {
   generatePrintableQrCardDataUrl,
   generateTShirtBoxInsertDataUrl,
@@ -34,6 +36,7 @@ interface SenderCreatorProps {
   onCompleted: (updated: MemoryCard) => void;
   onOpenCard?: (code: string) => void;
   onBackHome: () => void;
+  previewMode?: boolean;
 }
 
 function toDatetimeLocalValue(iso?: string): string {
@@ -44,7 +47,13 @@ function toDatetimeLocalValue(iso?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: SenderCreatorProps) {
+export function SenderCreator({
+  card,
+  onCompleted,
+  onOpenCard,
+  onBackHome,
+  previewMode = false,
+}: SenderCreatorProps) {
   const festival = getFestival(card.edition);
   const pal = festival.palette;
 
@@ -115,6 +124,14 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
       setPairQrCardDataUrl('');
       return;
     }
+    if (previewMode) {
+      setPairCard({
+        ...completedCard,
+        code: completedCard.pair_code,
+        recipient_name: `${completedCard.recipient_name || 'คนพิเศษ'} (คู่)`,
+      });
+      return;
+    }
     let cancelled = false;
     fetchCardByCode(completedCard.pair_code)
       .then((sibling) => {
@@ -124,14 +141,14 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
     return () => {
       cancelled = true;
     };
-  }, [completedCard]);
+  }, [completedCard, previewMode]);
 
   // Generate high-res printable QR gift card preview once the sender completes the card
   useEffect(() => {
     if (!completedCard) return;
     let cancelled = false;
     setGeneratingQr(true);
-    const receiverUrl = `${window.location.origin}/?open=1`;
+    const receiverUrl = buildReceiverOpenUrl();
     // Wait one animation frame so hidden BearMascot SVG is mounted in DOM
     const raf = window.requestAnimationFrame(() => {
       const promise = isTShirtOrder
@@ -170,7 +187,7 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
   useEffect(() => {
     if (!pairCard || !isTShirtOrder) return;
     let cancelled = false;
-    const receiverUrl = `${window.location.origin}/?open=1`;
+    const receiverUrl = buildReceiverOpenUrl();
     const raf = window.requestAnimationFrame(() => {
       generateTShirtBoxInsertDataUrl({
         code: pairCard.code,
@@ -208,8 +225,13 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
       const toUpload = Array.from(files).slice(0, remaining);
       const added: CardImage[] = [];
       for (let i = 0; i < toUpload.length; i++) {
-        const res = await uploadCardPhoto(card.code, images.length + i, toUpload[i]);
-        added.push({ url: res.url, x: 0, y: 0, scale: 1 });
+        if (previewMode) {
+          const compact = await compressImageFile(toUpload[i], { maxDimension: 720, maxKB: 110 });
+          added.push({ url: compact.dataUrl, x: 0, y: 0, scale: 1 });
+        } else {
+          const res = await uploadCardPhoto(card.code, images.length + i, toUpload[i]);
+          added.push({ url: res.url, x: 0, y: 0, scale: 1 });
+        }
       }
       const next = [...images, ...added];
       setImages(next);
@@ -302,6 +324,14 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
       ...groupEntries,
       { sender: friendName.trim().slice(0, 80) || 'เพื่อน', message: friendMessage.trim().slice(0, 400) },
     ];
+    if (previewMode) {
+      setGroupEntries(nextEntries);
+      setFriendName('');
+      setFriendMessage('');
+      setDraftNotice('บันทึกข้อความเพื่อนแล้ว (ตัวอย่าง)');
+      window.setTimeout(() => setDraftNotice(''), 2000);
+      return;
+    }
     setSavingDraft(true);
     try {
       const updated = await saveGroupCardDraft({
@@ -331,6 +361,11 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
   const handleSaveGroupPhotosDraft = async () => {
     setError('');
     setDraftNotice('');
+    if (previewMode) {
+      setDraftNotice('บันทึกร่างแล้ว แชร์ลิงก์ให้เพื่อนได้เลย (ตัวอย่าง)');
+      window.setTimeout(() => setDraftNotice(''), 2200);
+      return;
+    }
     setSavingDraft(true);
     try {
       await saveGroupCardDraft({
@@ -356,6 +391,20 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
 
   const handleSaveWallpaper = async () => {
     setError('');
+    if (previewMode) {
+      setCompletedCard({
+        ...card,
+        recipient_name: recipientName.trim() || 'c16.29',
+        sender_name: senderName.trim() || 'c16.29',
+        message: message.trim(),
+        images: [],
+        extra_data: buildExtraData(true),
+        status: 'completed',
+        is_completed: true,
+        completed_at: Date.now(),
+      });
+      return;
+    }
     setSaving(true);
     try {
       const updated = await completeCard({
@@ -397,6 +446,21 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
       return;
     }
 
+    if (previewMode) {
+      setCompletedCard({
+        ...card,
+        recipient_name: recipientName.trim(),
+        sender_name: senderName.trim() || 'เพื่อนๆ',
+        message: message.trim() || 'ความทรงจำจากทุกคน',
+        images,
+        extra_data: buildExtraData(true),
+        status: 'completed',
+        is_completed: true,
+        completed_at: Date.now(),
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const updated = await completeCard({
@@ -415,10 +479,45 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
     }
   };
 
+  const handleFillSampleForPreview = () => {
+    setError('');
+    setRecipientName('มินนี่');
+    setSenderName(isGroupCard ? 'แก๊งห้อง 6/2' : 'พีท');
+    setMessage(
+      `${festival.shortGreeting} ขอบคุณสำหรับทุกช่วงเวลาดีๆ ที่มีด้วยกันเสมอนะ ขอให้ทุกวันเต็มไปด้วยรอยยิ้มค่ะ`,
+    );
+    if (!isWallpaper && images.length === 0) {
+      setImages(DEMO_SAMPLE_CARD.images.slice(0, 2));
+      setSelectedIdx(0);
+    }
+    if (isGachapon) {
+      setCoupons([
+        'คูปองเลี้ยงชาเขียวมัทฉะ 1 แก้ว',
+        'คูปองดูหนังด้วยกัน 1 รอบ',
+        'คูปองตามใจ 1 วันเต็มๆ',
+      ]);
+    }
+    if (isTimeCapsule && !unlockDate) {
+      setUnlockDate(toDatetimeLocalValue(new Date(Date.now() + 7 * 86_400_000).toISOString()));
+    }
+    if (isCountdown) {
+      if (!targetLabel) setTargetLabel('วันสำคัญของเรา');
+      if (!targetDate) {
+        setTargetDate(toDatetimeLocalValue(new Date(Date.now() + 14 * 86_400_000).toISOString()));
+      }
+    }
+    if (isGroupCard && groupEntries.length === 0) {
+      setGroupEntries([
+        { sender: 'มิ้นท์', message: 'ขอให้มีความสุขมากๆ นะ!' },
+        { sender: 'ต้น', message: 'ไว้ว่างๆ ไปฉลองกันนะ' },
+      ]);
+    }
+  };
+
   const handleCopyLink = () => {
     const url = completedCard
-      ? `${window.location.origin}/?code=${completedCard.code}`
-      : `${window.location.origin}/?code=${card.code}`;
+      ? buildCardShareUrl(completedCard.code)
+      : buildCardShareUrl(card.code);
     navigator.clipboard.writeText(url).catch(() => {});
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
@@ -589,6 +688,15 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
 
           {/* Clean Delivery Options */}
           <div className="w-full max-w-md space-y-2.5">
+            <div
+              className="flex items-center rounded-2xl bg-white px-4 py-2.5 text-left"
+              style={{ border: `1px solid ${pal.border}` }}
+            >
+              <span className="min-w-0 flex-1 truncate font-mono text-xs select-all" style={{ color: pal.ink }}>
+                {buildCardShareUrl(completedCard.code)}
+              </span>
+            </div>
+
             {pairCard && !pairCard.is_completed && onOpenCard && (
               <button
                 type="button"
@@ -919,11 +1027,23 @@ export function SenderCreator({ card, onCompleted, onOpenCard, onBackHome }: Sen
 
         {/* Right Column: Minimal Form + Edition-Specific Fields */}
         <div className="lg:col-span-6 space-y-5">
-          <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight">ตกแต่งการ์ด</h1>
-            <p className="mt-1 text-xs" style={{ color: pal.muted }}>
-              ลากและซูมรูปในกรอบโพลารอยด์ได้เลย
-            </p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="font-display text-3xl font-semibold tracking-tight">ตกแต่งการ์ด</h1>
+              <p className="mt-1 text-xs" style={{ color: pal.muted }}>
+                ลากและซูมรูปในกรอบโพลารอยด์ได้เลย
+              </p>
+            </div>
+            {previewMode && (
+              <button
+                type="button"
+                onClick={handleFillSampleForPreview}
+                className="rounded-xl bg-white px-3 py-1.5 text-xs font-medium shadow-2xs transition-colors hover:bg-black/5 whitespace-nowrap"
+                style={{ border: `1px solid ${pal.border}`, color: pal.cardBg }}
+              >
+                เติมข้อมูลตัวอย่างเพื่อทดลองสร้างลิงก์
+              </button>
+            )}
           </div>
 
           <div className="space-y-4">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -61,6 +61,8 @@ interface CatalogDrawerProps {
   onAddPlushBearToCart: (editionYear: BagEditionYear) => void;
   onOpenCart: () => void;
   onOpenAssistant?: () => void;
+  onOpenFreeChristmas?: () => void;
+  openSeasonalKey?: number;
 }
 
 type CatalogTabId = 'seasonal' | 'occasion' | 'special' | 'apparel';
@@ -90,6 +92,8 @@ export function CatalogDrawer({
   onAddPlushBearToCart,
   onOpenCart,
   onOpenAssistant,
+  onOpenFreeChristmas,
+  openSeasonalKey,
 }: CatalogDrawerProps) {
   const [filter, setFilter] = useState<CatalogTabId>('seasonal');
   const [justAdded, setJustAdded] = useState<FestivalId | null>(null);
@@ -97,6 +101,13 @@ export function CatalogDrawer({
   const [bagYear, setBagYear] = useState<BagEditionYear>('2026');
   const [teePreview, setTeePreview] = useState<'2026' | '2027' | 'custom'>('2026');
   const [zoomOpen, setZoomOpen] = useState(false);
+
+  useEffect(() => {
+    if (openSeasonalKey && openSeasonalKey > 0) {
+      setFilter('seasonal');
+      setDetailFest(null);
+    }
+  }, [openSeasonalKey]);
 
   const storeOpen = isStoreOpen(storeConfig);
   const storeClosedMessage =
@@ -170,6 +181,13 @@ export function CatalogDrawer({
       ? Math.min(...items.map((f) => getEditionPrice(f.id, storeConfig)))
       : storeConfig.card_price;
 
+  const paidItems = items.filter((f) => f.id !== 'christmas');
+  const minPaidPrice =
+    paidItems.length > 0
+      ? Math.min(...paidItems.map((f) => getEditionPrice(f.id, storeConfig)))
+      : minTabPrice;
+  const hasFreeChristmasInTab = items.some((f) => f.id === 'christmas');
+
   const handleAdd = (id: FestivalId) => {
     onAddToCart(id);
     setJustAdded(id);
@@ -209,7 +227,9 @@ export function CatalogDrawer({
                 <p className="text-xs mt-0.5 tabular-nums" style={{ color: activeFestival.palette.muted }}>
                   {activeFilter === 'apparel' && !physicalSalesOpen
                     ? `${items.length} แบบ · เปิดจำหน่ายเร็วๆ นี้`
-                    : `${items.length} แบบ · ${items.length > 1 ? `เริ่มต้น ฿${minTabPrice}` : `฿${minTabPrice}`}`}
+                    : hasFreeChristmasInTab
+                      ? `${items.length} แบบ · คริสต์มาสฟรี · อื่นๆ เริ่มต้น ฿${minPaidPrice}`
+                      : `${items.length} แบบ · ${items.length > 1 ? `เริ่มต้น ฿${minTabPrice}` : `฿${minTabPrice}`}`}
                 </p>
               </div>
 
@@ -332,6 +352,7 @@ export function CatalogDrawer({
               <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 md:gap-6">
                 {items.map((fest) => {
                   const added = justAdded === fest.id;
+                  const isFreeChristmas = fest.id === 'christmas';
                   const itemPrice = getEditionPrice(fest.id, storeConfig);
                   const slots = fest.pinSlots ?? 1;
                   const desc = getFestivalDescription(fest.id);
@@ -461,14 +482,22 @@ export function CatalogDrawer({
                             className="transition-transform duration-300 group-hover:scale-105"
                           />
                         )}
-                        {fest.id === activeFestival.id && (
+                        {isFreeChristmas ? (
+                          <span
+                            className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide shadow-2xs"
+                            style={{ backgroundColor: '#FCE8EB', color: '#B84A4A' }}
+                          >
+                            <Gift className="h-3 w-3" />
+                            <span>Free</span>
+                          </span>
+                        ) : fest.id === activeFestival.id ? (
                           <span
                             className="absolute top-3 left-3 text-[11px] font-medium tracking-wide"
                             style={{ color: fest.palette.gold }}
                           >
                             แนะนำ
                           </span>
-                        )}
+                        ) : null}
                         {(statusState.isPhysical || statusState.isSaleClosed) && (
                           <span
                             className={`absolute top-2.5 right-2.5 rounded-md px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap shadow-2xs ${
@@ -563,16 +592,25 @@ export function CatalogDrawer({
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="font-mono text-sm font-semibold tabular-nums" style={{ color: activeFestival.palette.ink }}>
-                            ฿{itemPrice}
-                          </span>
+                          {isFreeChristmas ? (
+                            <span className="text-sm font-semibold" style={{ color: '#B84A4A' }}>
+                              ฟรี
+                            </span>
+                          ) : (
+                            <span className="font-mono text-sm font-semibold tabular-nums" style={{ color: activeFestival.palette.ink }}>
+                              ฿{itemPrice}
+                            </span>
+                          )}
                           <button
                             type="button"
                             disabled={isGridSoldOut}
                             onClick={(e) => {
                               e.stopPropagation();
                               if (isGridSoldOut) return;
-                              if (fest.id === 'limited_tee') {
+                              if (isFreeChristmas && onOpenFreeChristmas) {
+                                onClose();
+                                onOpenFreeChristmas();
+                              } else if (fest.id === 'limited_tee') {
                                 onOpenTShirtDesigner();
                               } else if (fest.id === 'couple_tee') {
                                 onOpenCoupleTeeDesigner();
@@ -597,9 +635,11 @@ export function CatalogDrawer({
                             style={{
                               backgroundColor: isGridSoldOut
                                 ? '#8C847E'
-                                : added
-                                  ? '#2B6E4C'
-                                  : fest.palette.cardBg,
+                                : isFreeChristmas
+                                  ? '#D97B86'
+                                  : added
+                                    ? '#2B6E4C'
+                                    : fest.palette.cardBg,
                               color: '#FFFFFF',
                             }}
                           >
@@ -611,6 +651,11 @@ export function CatalogDrawer({
                                     ? statusState.cardBadgeLabel
                                     : 'สินค้าหมด'}
                               </span>
+                            ) : isFreeChristmas ? (
+                              <>
+                                <Gift className="h-3.5 w-3.5" />
+                                <span>ส่งฟรี</span>
+                              </>
                             ) : fest.id === 'limited_tee' || fest.id === 'couple_tee' ? (
                               <span>ออกแบบ</span>
                             ) : fest.id === 'handmade_frame' ? (
@@ -1112,14 +1157,29 @@ export function CatalogDrawer({
                         detailStock.soldOut,
                       );
                       const detailSoldOut = !detailState.canOrder;
+                      const isDetailFreeChristmas = detailFest.id === 'christmas';
                       return (
                         <div
                           className="flex items-center justify-between gap-3 pt-3"
                           style={{ borderTop: `1px solid ${activeFestival.palette.border}` }}
                         >
-                          <span className="font-mono text-xl font-semibold tabular-nums">
-                            ฿{getEditionPrice(detailFest.id, storeConfig)}
-                          </span>
+                          {isDetailFreeChristmas ? (
+                            <div className="flex items-center gap-2">
+                              <span className="font-display text-xl font-semibold" style={{ color: '#B84A4A' }}>
+                                ฟรี
+                              </span>
+                              <span
+                                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                style={{ backgroundColor: '#FCE8EB', color: '#B84A4A' }}
+                              >
+                                Christmas Gift
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="font-mono text-xl font-semibold tabular-nums">
+                              ฿{getEditionPrice(detailFest.id, storeConfig)}
+                            </span>
+                          )}
                           <button
                             type="button"
                             disabled={detailSoldOut}
@@ -1127,7 +1187,10 @@ export function CatalogDrawer({
                               if (detailSoldOut) return;
                               const id = detailFest.id;
                               setDetailFest(null);
-                              if (id === 'limited_tee') {
+                              if (id === 'christmas' && onOpenFreeChristmas) {
+                                onClose();
+                                onOpenFreeChristmas();
+                              } else if (id === 'limited_tee') {
                                 onOpenTShirtDesigner();
                               } else if (id === 'couple_tee') {
                                 onOpenCoupleTeeDesigner();
@@ -1146,27 +1209,40 @@ export function CatalogDrawer({
                               }
                             }}
                             className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-                            style={{ backgroundColor: detailSoldOut ? '#8C847E' : detailFest.palette.cardBg }}
+                            style={{
+                              backgroundColor: detailSoldOut
+                                ? '#8C847E'
+                                : isDetailFreeChristmas
+                                  ? '#D97B86'
+                                  : detailFest.palette.cardBg,
+                            }}
                           >
-                            {!detailSoldOut && <Plus className="h-4 w-4" />}
+                            {!detailSoldOut &&
+                              (isDetailFreeChristmas ? (
+                                <Gift className="h-4 w-4" />
+                              ) : (
+                                <Plus className="h-4 w-4" />
+                              ))}
                             <span>
                               {detailSoldOut
                                 ? detailState.physicalClosed
                                   ? 'ยังไม่เปิดขาย'
                                   : detailState.fullBadgeLabel
-                                : detailFest.id === 'keyboard_bag' ||
-                                    detailFest.id === 'limited_keychain' ||
-                                    detailFest.id === 'plush_bear'
-                                  ? `เพิ่มรุ่น ${bagYear}`
-                                  : detailFest.id === 'handmade_frame'
-                                    ? 'ออกแบบเฟรม DIY'
-                                    : detailFest.id === 'sticker_pack'
-                                      ? 'เลือกลายสติ๊กเกอร์'
-                                      : detailFest.id === 'couple_tee'
-                                        ? 'ออกแบบเสื้อคู่'
-                                        : detailFest.id === 'limited_tee'
-                                          ? 'ออกแบบเสื้อ'
-                                          : 'เพิ่มลงตะกร้า'}
+                                : isDetailFreeChristmas
+                                  ? 'ส่งการ์ดฟรีเลย'
+                                  : detailFest.id === 'keyboard_bag' ||
+                                      detailFest.id === 'limited_keychain' ||
+                                      detailFest.id === 'plush_bear'
+                                    ? `เพิ่มรุ่น ${bagYear}`
+                                    : detailFest.id === 'handmade_frame'
+                                      ? 'ออกแบบเฟรม DIY'
+                                      : detailFest.id === 'sticker_pack'
+                                        ? 'เลือกลายสติ๊กเกอร์'
+                                        : detailFest.id === 'couple_tee'
+                                          ? 'ออกแบบเสื้อคู่'
+                                          : detailFest.id === 'limited_tee'
+                                            ? 'ออกแบบเสื้อ'
+                                            : 'เพิ่มลงตะกร้า'}
                             </span>
                           </button>
                         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Loader2, Lock, MessageCircleQuestion, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { Gift, Loader2, Lock, MessageCircleQuestion, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { AboutStoryModal } from './components/AboutStoryModal';
 import { AdminPanel } from './components/AdminPanel';
 import { AmbientParticles } from './components/AmbientParticles';
@@ -8,6 +8,7 @@ import { BearMascot } from './components/BearMascot';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { CatalogDrawer } from './components/CatalogDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FreeChristmasCreatorModal } from './components/FreeChristmasCreatorModal';
 import {
   HandmadeFrameDesignerModal,
   type ConfiguredHandmadeFrameItem,
@@ -32,9 +33,18 @@ import {
   sanitizeAlphanumericPin,
 } from './data/inventory';
 import {
+  buildCardPath,
+  buildFreeCardPath,
+  buildReceiverOpenPath,
+  extractRouteIdFromPath,
+} from './lib/cardLinks';
+import {
   fetchCardByCode,
+  fetchFreeCardById,
   fetchInventory,
   fetchStoreConfig,
+  isValidFreeCardId,
+  sanitizeFreeCardId,
   testFirestoreConnection,
 } from './lib/firebase';
 import { AmbientBgMusicPlayer, playTapChime } from './lib/musicBox';
@@ -53,11 +63,26 @@ import type {
 } from './types';
 
 function resolveViewFromLocation(): AppView {
-  const path = window.location.pathname.replace(/\/+$/, '');
-  if (path === '/admin') {
+  const pathMatch = extractRouteIdFromPath(window.location.pathname);
+  if (pathMatch.kind === 'admin') {
     return { type: 'admin' };
   }
+  if (pathMatch.kind === 'free_card' && pathMatch.id) {
+    return { type: 'free_card', freeId: pathMatch.id };
+  }
+  if (pathMatch.kind === 'card' && pathMatch.id) {
+    return { type: 'card', code: pathMatch.id };
+  }
+  if (pathMatch.kind === 'open') {
+    return { type: 'receiver_entry' };
+  }
+
   const params = new URLSearchParams(window.location.search);
+  const freeRaw = params.get('free');
+  const freeId = freeRaw ? sanitizeFreeCardId(freeRaw) : '';
+  if (freeId && isValidFreeCardId(freeId)) {
+    return { type: 'free_card', freeId };
+  }
   const codeRaw = params.get('code');
   const code = codeRaw ? sanitizeAlphanumericPin(codeRaw) : '';
   if (code && isValidLookupPin(code)) {
@@ -70,8 +95,17 @@ function resolveViewFromLocation(): AppView {
 }
 
 function shouldAutoOpenPinModal(): boolean {
+  const pathMatch = extractRouteIdFromPath(window.location.pathname);
+  if (pathMatch.kind === 'open') return true;
   const params = new URLSearchParams(window.location.search);
   return params.get('open') === '1';
+}
+
+function shouldAutoOpenFreeCreator(): boolean {
+  const pathMatch = extractRouteIdFromPath(window.location.pathname);
+  if (pathMatch.kind === 'create_free') return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('create_free') === '1';
 }
 
 function MemoryBoxApp() {
@@ -81,6 +115,7 @@ function MemoryBoxApp() {
     createDefaultInventoryMap,
   );
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogSeasonalKey, setCatalogSeasonalKey] = useState(0);
   const [teeDesignerOpen, setTeeDesignerOpen] = useState(false);
   const [teeDesignerMode, setTeeDesignerMode] = useState<'single' | 'couple'>('single');
   const [stickerDesignerOpen, setStickerDesignerOpen] = useState(false);
@@ -88,6 +123,7 @@ function MemoryBoxApp() {
   const [cartOpen, setCartOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [freeCreatorOpen, setFreeCreatorOpen] = useState<boolean>(shouldAutoOpenFreeCreator);
   const [pinModalOpen, setPinModalOpen] = useState<boolean>(shouldAutoOpenPinModal);
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -231,14 +267,15 @@ function MemoryBoxApp() {
     const onPop = () => {
       setView(resolveViewFromLocation());
       setPinModalOpen(shouldAutoOpenPinModal());
+      setFreeCreatorOpen(shouldAutoOpenFreeCreator());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // Load card whenever entering card view
+  // Load card whenever entering card or free_card view
   useEffect(() => {
-    if (view.type !== 'card') {
+    if (view.type !== 'card' && view.type !== 'free_card') {
       setActiveCard(null);
       setCardNotFound(false);
       return;
@@ -246,7 +283,11 @@ function MemoryBoxApp() {
     let cancelled = false;
     setCardLoading(true);
     setCardNotFound(false);
-    fetchCardByCode(view.code)
+    const loader =
+      view.type === 'free_card'
+        ? fetchFreeCardById(view.freeId)
+        : fetchCardByCode(view.code);
+    loader
       .then((card) => {
         if (cancelled) return;
         if (card) {
@@ -275,8 +316,15 @@ function MemoryBoxApp() {
   const navigateCard = (code: string) => {
     const clean = sanitizeAlphanumericPin(code);
     if (!isValidLookupPin(clean)) return;
-    window.history.pushState({}, '', `/?code=${clean}`);
+    window.history.pushState({}, '', buildCardPath(clean));
     setView({ type: 'card', code: clean });
+  };
+
+  const navigateFreeCard = (freeId: string) => {
+    const clean = sanitizeFreeCardId(freeId);
+    if (!isValidFreeCardId(clean)) return;
+    window.history.pushState({}, '', buildFreeCardPath(clean));
+    setView({ type: 'free_card', freeId: clean });
   };
 
   const navigateAdmin = () => {
@@ -285,7 +333,7 @@ function MemoryBoxApp() {
   };
 
   const navigateReceiverEntry = () => {
-    window.history.pushState({}, '', '/?open=1');
+    window.history.pushState({}, '', buildReceiverOpenPath());
     setPinModalOpen(true);
     setView({ type: 'receiver_entry' });
   };
@@ -614,8 +662,9 @@ function MemoryBoxApp() {
     );
   }
 
-  // --- CARD ROUTE (?code=XXXX) ---
-  if (view.type === 'card') {
+  // --- CARD ROUTE (?code=XXXX or ?free=XXXXXXXX) ---
+  if (view.type === 'card' || view.type === 'free_card') {
+    const activeDisplayCode = view.type === 'free_card' ? view.freeId : view.code;
     if (cardLoading) {
       return (
         <div
@@ -624,7 +673,7 @@ function MemoryBoxApp() {
         >
           <Loader2 className="h-6 w-6 animate-spin" style={{ color: pal.cardBg }} />
           <span className="font-mono text-xs tabular-nums" style={{ color: pal.muted }}>
-            #{view.code}
+            #{activeDisplayCode}
           </span>
         </div>
       );
@@ -651,9 +700,11 @@ function MemoryBoxApp() {
           </button>
           <BearMascot festival={activeFestival} size={150} />
           <div className="space-y-1">
-            <h1 className="font-display text-2xl font-semibold">ไม่พบการ์ด #{view.code}</h1>
+            <h1 className="font-display text-2xl font-semibold">ไม่พบการ์ด #{activeDisplayCode}</h1>
             <p className="text-sm" style={{ color: pal.muted }}>
-              ตรวจสอบรหัส 4 หลักอีกครั้ง
+              {view.type === 'free_card'
+                ? 'ตรวจสอบลิงก์การ์ดคริสต์มาสอีกครั้ง'
+                : 'ตรวจสอบรหัส 4 หลักอีกครั้ง'}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -694,7 +745,16 @@ function MemoryBoxApp() {
       );
     }
 
-    return <ReceiverExperience card={activeCard} onBackHome={navigateHome} />;
+    return (
+      <ReceiverExperience
+        card={activeCard}
+        onBackHome={navigateHome}
+        onCreateFreeCard={() => {
+          navigateHome();
+          setFreeCreatorOpen(true);
+        }}
+      />
+    );
   }
 
   // --- CLEAN MASCOT HOME & STOREFRONT ---
@@ -746,6 +806,24 @@ function MemoryBoxApp() {
           >
             ถามไวตอบไว
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              playTapChime(2);
+              setCatalogSeasonalKey((k) => k + 1);
+              setCatalogOpen(true);
+            }}
+            title="การ์ดคริสต์มาสส่งฟรี"
+            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all hover:scale-105 whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: '#FCE8EB',
+              color: '#B84A4A',
+              border: '1px solid rgba(217, 123, 134, 0.38)',
+            }}
+          >
+            <Gift className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:-rotate-12" />
+            <span>Free</span>
+          </button>
           {storeConfig.show_about_button === true && (
             <button
               type="button"
@@ -758,6 +836,25 @@ function MemoryBoxApp() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              playTapChime(2);
+              setCatalogSeasonalKey((k) => k + 1);
+              setCatalogOpen(true);
+            }}
+            title="การ์ดคริสต์มาสส่งฟรี"
+            className="md:hidden group inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all hover:scale-105 whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: '#FCE8EB',
+              color: '#B84A4A',
+              border: '1px solid rgba(217, 123, 134, 0.38)',
+            }}
+          >
+            <Gift className="h-3.5 w-3.5 shrink-0" />
+            <span>Free</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -1103,6 +1200,8 @@ function MemoryBoxApp() {
       <CatalogDrawer
         open={catalogOpen}
         onClose={() => setCatalogOpen(false)}
+        openSeasonalKey={catalogSeasonalKey}
+        onOpenFreeChristmas={() => setFreeCreatorOpen(true)}
         storeConfig={storeConfig}
         activeFestival={activeFestival}
         cartCount={totalCartPins}
@@ -1202,6 +1301,18 @@ function MemoryBoxApp() {
         storeConfig={storeConfig}
         activeFestival={activeFestival}
         onOpenCatalog={() => setCatalogOpen(true)}
+      />
+
+      <FreeChristmasCreatorModal
+        open={freeCreatorOpen}
+        onClose={() => setFreeCreatorOpen(false)}
+        onOpenCardLink={(shareType, cardId) => {
+          if (shareType === 'free') {
+            navigateFreeCard(cardId);
+          } else {
+            navigateCard(cardId);
+          }
+        }}
       />
     </div>
   );

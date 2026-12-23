@@ -85,3 +85,51 @@ export function buildAdminPreviewCard(
 
   return baseCard;
 }
+
+/**
+ * Builds an in-memory post-purchase (uncompleted) MemoryCard so the Admin / Seller
+ * can inspect every input field the customer sees right after paying, fill or
+ * auto-fill sample values, and preview the final Share Link + QR Gift Card screen
+ * without touching Firestore or stock.
+ */
+export function buildAdminSenderPreviewCard(edition: FestivalId): MemoryCard {
+  const fest = getFestival(edition);
+  const now = Date.now();
+  const isTShirtOrder =
+    edition === 'limited_tee' ||
+    edition === 'couple_tee' ||
+    edition === 'keyboard_bag' ||
+    edition === 'plush_bear' ||
+    edition === 'sticker_pack' ||
+    edition === 'handmade_frame';
+
+  const card: MemoryCard = {
+    code: 'DEMO',
+    edition,
+    category: fest.category,
+    status: 'paid',
+    is_completed: false,
+    recipient_name: '',
+    sender_name: '',
+    message: '',
+    images: [],
+    trans_ref: 'ADMIN_PREVIEW',
+    created_at: now,
+    ...(isTShirtOrder ? { is_tshirt_order: true } : {}),
+    ...(edition === 'couple_tee'
+      ? { is_couple_tee: true, pair_code: 'DEM2', shirt_size: 'M', tee_style: 'annual', tee_edition_year: '2026' }
+      : {}),
+    ...(edition === 'limited_tee'
+      ? { shirt_size: 'L', tee_style: 'annual', tee_edition_year: '2026' }
+      : {}),
+  };
+
+  if (edition === 'gachapon_coupon') {
+    card.extra_data = { coupons: ['', '', ''] };
+  } else if (edition === 'group_card') {
+    card.extra_data = { allow_group_edit: true, group_entries: [] };
+  }
+
+  return card;
+}
+
