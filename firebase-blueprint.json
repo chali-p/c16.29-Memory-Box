@@ -1,0 +1,480 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Global store configuration controlled by the admin.",
+      "type": "object",
+      "properties": {
+        "active_home_festival": {
+          "type": "string",
+          "maxLength": 40,
+          "enum": [
+            "christmas",
+            "new_year",
+            "chinese_new_year",
+            "valentine",
+            "white_day",
+            "songkran",
+            "mothers_day",
+            "fathers_day",
+            "loy_krathong",
+            "halloween",
+            "birthday",
+            "anniversary",
+            "graduation",
+            "sorry",
+            "get_well",
+            "farewell",
+            "miss_you",
+            "gachapon_coupon",
+            "time_capsule",
+            "group_card",
+            "countdown",
+            "wallpaper",
+            "couple_set",
+            "year_pass",
+            "limited_tee",
+            "couple_tee",
+            "keyboard_bag",
+            "limited_keychain",
+            "plush_bear",
+            "sticker_pack",
+            "handmade_frame"
+          ],
+          "description": "Currently active festival theme for the home mascot screen."
+        },
+        "auto_season_theme": {
+          "type": "boolean",
+          "description": "When true (default), automatically switches the home festival theme based on the Thailand seasonal calendar."
+        },
+        "card_price": {
+          "type": "number",
+          "description": "Standard price per Festival/Occasion memory card in THB."
+        },
+        "price_special": {
+          "type": "number",
+          "description": "Price per Special edition card (Gachapon, Time Capsule, Group Card, Countdown) in THB."
+        },
+        "price_wallpaper": {
+          "type": "number",
+          "description": "Price for Custom Bear Wallpaper edition in THB."
+        },
+        "price_couple_set": {
+          "type": "number",
+          "description": "Price for Couple Twin Set (2 PINs) in THB."
+        },
+        "price_year_pass": {
+          "type": "number",
+          "description": "Price for All-Year Pass (5 PINs) in THB."
+        },
+        "price_tshirt": {
+          "type": "number",
+          "description": "Price for Limited Custom White Tee + Memory Box in THB."
+        },
+        "couple_tee_price": {
+          "type": "number",
+          "description": "Price for Couple Twin Tees (2 shirts + 2 PINs) in THB."
+        },
+        "price_keyboard_bag": {
+          "type": "number",
+          "description": "Price for Waterproof Limited Carry Bag + Memory Box in THB."
+        },
+        "keychain_price": {
+          "type": "number",
+          "description": "Price for Limited Annual Bear Keychain (2026/2027) + QR/PIN Tag in THB."
+        },
+        "plush_bear_price": {
+          "type": "number",
+          "description": "Price for Collector's Plush Bear (2026/2027) + Neck Tag in THB."
+        },
+        "sticker_price": {
+          "type": "number",
+          "description": "Price for Limited Waterproof PVC Sticker Sheet (A6) + QR/PIN Sticker in THB."
+        },
+        "handmade_frame_price": {
+          "type": "number",
+          "description": "Base price for Handmade DIY Card Frame + Memory Card in THB (default 159)."
+        },
+        "charm_addon_price": {
+          "type": "number",
+          "description": "Price per optional DIY charm decoration for Handmade Card Frame in THB (default 20)."
+        },
+        "shipping_fee": {
+          "type": "number",
+          "description": "Flat-rate shipping fee in THB for orders containing physical items (default 40)."
+        },
+        "promptpay_id": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "PromptPay phone number or national ID for QR payment."
+        },
+        "receiver_name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Expected account holder name for AI slip verification."
+        },
+        "custom_qr_url": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Optional custom uploaded PromptPay QR image URL or compact data URL."
+        },
+        "contact_url": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional LINE Official or Instagram contact URL for customers and Artist Collab inquiries."
+        },
+        "founder_name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Founder signature name displayed in Brand Story and post-checkout Thank-You note."
+        },
+        "brand_story": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Brand story text explaining c16.29 and the founder's motto."
+        },
+        "thank_you_note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Personal founder thank-you note displayed on the post-checkout confirmation receipt."
+        },
+        "store_open": {
+          "type": "boolean",
+          "description": "Master switch controlling whether the store is open for new orders (default true)."
+        },
+        "store_closed_message": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional notice shown when store_open is false."
+        },
+        "physical_sales_open": {
+          "type": "boolean",
+          "description": "Whether physical merchandise (shirts, bags, keychains, plush bears, stickers, handmade frames) are open for sale. False means online cards only."
+        },
+        "physical_closed_message": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional notice shown on physical products when physical_sales_open is false."
+        },
+        "show_physical_tab": {
+          "type": "boolean",
+          "description": "Whether the physical merchandise tab is visible in the storefront catalog (default false)."
+        },
+        "show_about_button": {
+          "type": "boolean",
+          "description": "Whether the About c16.29 story button is shown in the header and footer (default false)."
+        },
+        "closed_products": {
+          "type": "array",
+          "description": "List of FestivalId product IDs temporarily closed for sale by the admin (max 35)."
+        },
+        "product_statuses": {
+          "type": "object",
+          "description": "Optional status badge ('in_stock' | 'pre_order' | 'sold_out') and pre-order shipping timeline note per physical product ID."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["active_home_festival", "card_price", "promptpay_id", "receiver_name"]
+    },
+    "MemoryCard": {
+      "title": "MemoryCard",
+      "description": "A digital memory card identified by a unique 4-digit PIN.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "Exact 4-character alphanumeric PIN document ID."
+        },
+        "edition": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Festival or special edition ID purchased."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["seasonal", "occasion", "special"],
+          "description": "Optional catalog category of the purchased card."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["paid", "completed"],
+          "description": "Current lifecycle status of the card."
+        },
+        "is_completed": {
+          "type": "boolean",
+          "description": "True once the sender has finished decorating and sealed the card."
+        },
+        "recipient_name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Name of the card recipient."
+        },
+        "sender_name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Name of the card sender."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Greeting message written by the sender."
+        },
+        "images": {
+          "type": "array",
+          "description": "Up to 5 Polaroid image objects: { url, x, y, scale }."
+        },
+        "extra_data": {
+          "type": "object",
+          "description": "Optional edition-specific settings: unlock_date, target_date, target_label, coupons, allow_group_edit, group_entries, bundle_type."
+        },
+        "is_tshirt_order": {
+          "type": "boolean",
+          "description": "True when the card belongs to a Phygital Limited Custom White Tee order."
+        },
+        "is_couple_tee": {
+          "type": "boolean",
+          "description": "True when the card belongs to a Couple Twin Tees (2 shirts) bundle order."
+        },
+        "pair_code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "Sibling 4-character PIN paired in a Couple Twin Tees order."
+        },
+        "edition_serial": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Sequential collector edition serial assigned to physical items (e.g. 001/100)."
+        },
+        "addon_serial": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Sequential collector edition serial assigned to a paired physical add-on."
+        },
+        "shirt_size": {
+          "type": "string",
+          "enum": ["S", "M", "L", "XL", "Oversize"],
+          "description": "Selected white T-shirt size."
+        },
+        "tee_style": {
+          "type": "string",
+          "enum": ["custom", "annual"],
+          "description": "Selected T-shirt print mode (custom dressed bear or annual 2026/2027 edition)."
+        },
+        "tee_edition_year": {
+          "type": "string",
+          "enum": ["2026", "2027"],
+          "description": "Selected annual edition year (2026 or 2027) when tee_style is 'annual'."
+        },
+        "bag_edition_year": {
+          "type": "string",
+          "enum": ["2026", "2027"],
+          "description": "Selected annual keychain bear edition year for the limited pure-white carry bag."
+        },
+        "has_keychain_addon": {
+          "type": "boolean",
+          "description": "True when the order includes the 1-click annual bear keychain add-on shipped with this PIN."
+        },
+        "keychain_year": {
+          "type": "string",
+          "enum": ["2026", "2027"],
+          "description": "Annual edition year (2026 or 2027) for standalone limited_keychain or keychain add-on."
+        },
+        "product_type": {
+          "type": "string",
+          "enum": ["annual_plush_bear"],
+          "description": "Physical product type tag for Collector's Plush Bear orders."
+        },
+        "bear_edition_year": {
+          "type": "string",
+          "enum": ["2026", "2027"],
+          "description": "Annual edition year (2026 or 2027) for Collector's Plush Bear."
+        },
+        "sticker_style": {
+          "type": "string",
+          "enum": ["annual", "custom"],
+          "description": "Selected sticker artwork style (annual 2026/2027 or custom dressed bear)."
+        },
+        "sticker_year": {
+          "type": "string",
+          "enum": ["2026", "2027"],
+          "description": "Annual edition year (2026 or 2027) for annual sticker sheets."
+        },
+        "has_sticker_addon": {
+          "type": "boolean",
+          "description": "True when the order includes the 1-click waterproof sticker sheet add-on."
+        },
+        "frame_style": {
+          "type": "string",
+          "enum": ["clear_minimal", "cream_white"],
+          "description": "Selected base style for Handmade DIY Card Frame."
+        },
+        "frame_charms": {
+          "type": "object",
+          "description": "Map of selected DIY charm IDs to integer quantities (max 6 total)."
+        },
+        "frame_charm_layout": {
+          "type": "array",
+          "description": "Exact customer-positioned DIY charms on the frame canvas: up to 6 items { id, type, x, y, rot }."
+        },
+        "frame_initial": {
+          "type": "string",
+          "maxLength": 4,
+          "description": "Optional uppercase initial characters when letter_initial charm is selected."
+        },
+        "shipping_info": {
+          "type": "object",
+          "description": "Physical shipping address for T-shirt fulfillment: { name, phone, address }."
+        },
+        "shipping_fee": {
+          "type": "number",
+          "description": "Flat-rate shipping fee charged for the order in THB (0 for digital-only orders)."
+        },
+        "total_paid": {
+          "type": "number",
+          "description": "Total amount verified and paid for the order in THB (subtotal + shipping_fee)."
+        },
+        "bear_customization": {
+          "type": "object",
+          "description": "Exact customized BearMascot wardrobe selection and optional pinPlacement ('below' | 'on_bear')."
+        },
+        "trans_ref": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Verified bank slip transaction reference."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the PIN was reserved after payment."
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sender completed the card."
+        }
+      },
+      "required": [
+        "code",
+        "edition",
+        "status",
+        "is_completed",
+        "recipient_name",
+        "sender_name",
+        "message",
+        "images",
+        "created_at"
+      ]
+    },
+    "UsedSlip": {
+      "title": "UsedSlip",
+      "description": "Record of a verified payment slip transaction reference to prevent reuse.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "4-digit card PIN(s) purchased with this slip."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Verified slip amount in THB."
+        },
+        "verified_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slip was verified."
+        }
+      },
+      "required": ["code", "verified_at"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin account marker.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Stock quota and sequential serial counter for limited physical editions.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "enum": [
+            "custom_tshirt",
+            "annual_carry_bag_2026",
+            "annual_carry_bag_2027",
+            "annual_keychain_2026",
+            "annual_keychain_2027",
+            "annual_plush_bear_2026",
+            "annual_plush_bear_2027",
+            "sticker_pack",
+            "handmade_frame"
+          ],
+          "description": "Physical edition SKU identifier."
+        },
+        "limit": {
+          "type": "number",
+          "description": "Maximum stock quota (default 100, 50 for handmade_frame)."
+        },
+        "sold": {
+          "type": "number",
+          "description": "Total units sold so far (0..limit)."
+        },
+        "last_trans_ref": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Most recent payment slip reference that atomically incremented sold."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sku", "limit", "sold", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Store settings document at /settings/store_config."
+    },
+    "/cards/{code}": {
+      "schema": { "$ref": "#/entities/MemoryCard" },
+      "description": "Memory card documents keyed by exact 4-character PIN."
+    },
+    "/inventory/{sku}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Limited edition stock quotas and sequential counters for physical SKUs."
+    },
+    "/used_slips/{transRef}": {
+      "schema": { "$ref": "#/entities/UsedSlip" },
+      "description": "Used payment slip transaction references for replay prevention."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role lookup collection."
+    }
+  }
+}

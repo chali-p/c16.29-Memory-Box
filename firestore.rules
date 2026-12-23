@@ -1,0 +1,410 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'yencha8210@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidPin(code) {
+      return code is string && code.size() == 4 && code.matches('^[A-Z0-9]{4}$');
+    }
+    function isValidInventorySku(sku) {
+      return sku is string && sku in [
+        'custom_tshirt',
+        'annual_carry_bag_2026', 'annual_carry_bag_2027',
+        'annual_keychain_2026', 'annual_keychain_2027',
+        'annual_plush_bear_2026', 'annual_plush_bear_2027',
+        'sticker_pack',
+        'handmade_frame'
+      ];
+    }
+    function isValidFestival(f) {
+      return f is string && f.size() <= 40 && f in [
+        'christmas', 'new_year', 'chinese_new_year', 'valentine', 'white_day',
+        'songkran', 'mothers_day', 'fathers_day', 'loy_krathong', 'halloween',
+        'birthday', 'anniversary', 'graduation', 'sorry', 'get_well',
+        'farewell', 'miss_you',
+        'gachapon_coupon', 'time_capsule', 'group_card', 'countdown',
+        'wallpaper', 'couple_set', 'year_pass', 'limited_tee', 'couple_tee', 'keyboard_bag', 'limited_keychain', 'plush_bear', 'sticker_pack', 'handmade_frame'
+      ];
+    }
+    function isValidPrice(val) {
+      return val is number && val >= 0 && val <= 100000;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProductStatusEntry(entry) {
+      return entry is map &&
+        entry.keys().hasAll(['status']) &&
+        entry.keys().hasOnly(['status', 'preorder_note']) &&
+        entry.status in ['in_stock', 'pre_order', 'sold_out'] &&
+        (!('preorder_note' in entry) || (entry.preorder_note is string && entry.preorder_note.size() <= 120));
+    }
+
+    function isValidProductStatuses(ps) {
+      return ps is map &&
+        ps.keys().hasOnly([
+          'limited_tee', 'couple_tee', 'keyboard_bag',
+          'limited_keychain', 'plush_bear', 'sticker_pack', 'handmade_frame'
+        ]) &&
+        (!('limited_tee' in ps) || isValidProductStatusEntry(ps.limited_tee)) &&
+        (!('couple_tee' in ps) || isValidProductStatusEntry(ps.couple_tee)) &&
+        (!('keyboard_bag' in ps) || isValidProductStatusEntry(ps.keyboard_bag)) &&
+        (!('limited_keychain' in ps) || isValidProductStatusEntry(ps.limited_keychain)) &&
+        (!('plush_bear' in ps) || isValidProductStatusEntry(ps.plush_bear)) &&
+        (!('sticker_pack' in ps) || isValidProductStatusEntry(ps.sticker_pack)) &&
+        (!('handmade_frame' in ps) || isValidProductStatusEntry(ps.handmade_frame));
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll(['active_home_festival', 'card_price', 'promptpay_id', 'receiver_name']) &&
+        data.keys().hasOnly([
+          'active_home_festival', 'auto_season_theme', 'card_price',
+          'price_special', 'price_wallpaper', 'price_couple_set', 'price_year_pass',
+          'price_tshirt', 'couple_tee_price', 'price_keyboard_bag', 'keychain_price', 'plush_bear_price', 'sticker_price',
+          'handmade_frame_price', 'charm_addon_price',
+          'shipping_fee',
+          'promptpay_id', 'receiver_name', 'custom_qr_url', 'contact_url',
+          'founder_name', 'brand_story', 'thank_you_note',
+          'store_open', 'store_closed_message', 'physical_sales_open', 'physical_closed_message', 'show_physical_tab', 'show_about_button', 'closed_products',
+          'product_statuses', 'updated_at'
+        ]) &&
+        isValidFestival(data.active_home_festival) &&
+        (!('auto_season_theme' in data) || data.auto_season_theme is bool) &&
+        isValidPrice(data.card_price) &&
+        (!('price_special' in data) || isValidPrice(data.price_special)) &&
+        (!('price_wallpaper' in data) || isValidPrice(data.price_wallpaper)) &&
+        (!('price_couple_set' in data) || isValidPrice(data.price_couple_set)) &&
+        (!('price_year_pass' in data) || isValidPrice(data.price_year_pass)) &&
+        (!('price_tshirt' in data) || isValidPrice(data.price_tshirt)) &&
+        (!('couple_tee_price' in data) || isValidPrice(data.couple_tee_price)) &&
+        (!('price_keyboard_bag' in data) || isValidPrice(data.price_keyboard_bag)) &&
+        (!('keychain_price' in data) || isValidPrice(data.keychain_price)) &&
+        (!('plush_bear_price' in data) || isValidPrice(data.plush_bear_price)) &&
+        (!('sticker_price' in data) || isValidPrice(data.sticker_price)) &&
+        (!('handmade_frame_price' in data) || isValidPrice(data.handmade_frame_price)) &&
+        (!('charm_addon_price' in data) || isValidPrice(data.charm_addon_price)) &&
+        (!('shipping_fee' in data) || isValidPrice(data.shipping_fee)) &&
+        data.promptpay_id is string && data.promptpay_id.size() <= 40 &&
+        data.receiver_name is string && data.receiver_name.size() <= 120 &&
+        (!('custom_qr_url' in data) || (data.custom_qr_url is string && data.custom_qr_url.size() <= 350000)) &&
+        (!('contact_url' in data) || (data.contact_url is string && data.contact_url.size() <= 240)) &&
+        (!('founder_name' in data) || (data.founder_name is string && data.founder_name.size() <= 100)) &&
+        (!('brand_story' in data) || (data.brand_story is string && data.brand_story.size() <= 1000)) &&
+        (!('thank_you_note' in data) || (data.thank_you_note is string && data.thank_you_note.size() <= 500)) &&
+        (!('store_open' in data) || data.store_open is bool) &&
+        (!('store_closed_message' in data) || (data.store_closed_message is string && data.store_closed_message.size() <= 240)) &&
+        (!('physical_sales_open' in data) || data.physical_sales_open is bool) &&
+        (!('physical_closed_message' in data) || (data.physical_closed_message is string && data.physical_closed_message.size() <= 240)) &&
+        (!('show_physical_tab' in data) || data.show_physical_tab is bool) &&
+        (!('show_about_button' in data) || data.show_about_button is bool) &&
+        (!('closed_products' in data) || (
+          data.closed_products is list && data.closed_products.size() <= 35 &&
+          (data.closed_products.size() < 1 || isValidFestival(data.closed_products[0]))
+        )) &&
+        (!('product_statuses' in data) || isValidProductStatuses(data.product_statuses)) &&
+        (!('updated_at' in data) || data.updated_at is timestamp);
+    }
+
+    function isValidImageItem(img) {
+      return img is map &&
+        img.keys().hasAll(['url', 'x', 'y', 'scale']) &&
+        img.keys().hasOnly(['url', 'x', 'y', 'scale']) &&
+        img.url is string && img.url.size() <= 180000 &&
+        img.x is number && img.x >= -500 && img.x <= 500 &&
+        img.y is number && img.y >= -500 && img.y <= 500 &&
+        img.scale is number && img.scale >= 0.5 && img.scale <= 5;
+    }
+
+    function isValidCardImages(images) {
+      return images is list && images.size() <= 5 &&
+        (images.size() < 1 || isValidImageItem(images[0])) &&
+        (images.size() < 2 || isValidImageItem(images[1])) &&
+        (images.size() < 3 || isValidImageItem(images[2])) &&
+        (images.size() < 4 || isValidImageItem(images[3])) &&
+        (images.size() < 5 || isValidImageItem(images[4]));
+    }
+
+    function isValidExtraData(ex) {
+      return ex is map &&
+        ex.keys().hasOnly([
+          'unlock_date', 'target_date', 'target_label',
+          'coupons', 'allow_group_edit', 'group_entries', 'bundle_type'
+        ]) &&
+        (!('unlock_date' in ex) || (ex.unlock_date is string && ex.unlock_date.size() <= 40)) &&
+        (!('target_date' in ex) || (ex.target_date is string && ex.target_date.size() <= 40)) &&
+        (!('target_label' in ex) || (ex.target_label is string && ex.target_label.size() <= 80)) &&
+        (!('allow_group_edit' in ex) || ex.allow_group_edit is bool) &&
+        (!('bundle_type' in ex) || ex.bundle_type in ['couple_set', 'year_pass']) &&
+        (!('coupons' in ex) || (
+          ex.coupons is list && ex.coupons.size() <= 5 &&
+          (ex.coupons.size() < 1 || (ex.coupons[0] is string && ex.coupons[0].size() <= 120))
+        )) &&
+        (!('group_entries' in ex) || (
+          ex.group_entries is list && ex.group_entries.size() <= 20 &&
+          (ex.group_entries.size() < 1 || ex.group_entries[0] is map)
+        ));
+    }
+
+    function isValidShippingInfo(s) {
+      return s is map &&
+        s.keys().hasAll(['name', 'phone', 'address']) &&
+        s.keys().hasOnly(['name', 'phone', 'address']) &&
+        s.name is string && s.name.size() >= 1 && s.name.size() <= 120 &&
+        s.phone is string && s.phone.size() >= 1 && s.phone.size() <= 30 &&
+        s.address is string && s.address.size() >= 1 && s.address.size() <= 500;
+    }
+
+    function isValidBearCustomization(b) {
+      return b is map &&
+        b.keys().hasAll(['hat', 'face', 'top', 'neck', 'prop']) &&
+        b.keys().hasOnly(['hat', 'face', 'top', 'neck', 'prop', 'pinPlacement', 'customText']) &&
+        b.hat is string && b.hat.size() <= 40 &&
+        b.face is string && b.face.size() <= 40 &&
+        b.top is string && b.top.size() <= 40 &&
+        b.neck is string && b.neck.size() <= 40 &&
+        b.prop is string && b.prop.size() <= 40 &&
+        (!('pinPlacement' in b) || b.pinPlacement in ['below', 'on_bear']) &&
+        (!('customText' in b) || (b.customText is string && b.customText.size() <= 6));
+    }
+
+    function isValidFrameCharms(fc) {
+      return fc is map &&
+        fc.keys().hasOnly([
+          'ribbon_bow', 'bear_charm', 'pearl_heart',
+          'dried_flower', 'sparkle_star', 'letter_initial'
+        ]) &&
+        (!('ribbon_bow' in fc) || (fc.ribbon_bow is int && fc.ribbon_bow >= 0 && fc.ribbon_bow <= 6)) &&
+        (!('bear_charm' in fc) || (fc.bear_charm is int && fc.bear_charm >= 0 && fc.bear_charm <= 6)) &&
+        (!('pearl_heart' in fc) || (fc.pearl_heart is int && fc.pearl_heart >= 0 && fc.pearl_heart <= 6)) &&
+        (!('dried_flower' in fc) || (fc.dried_flower is int && fc.dried_flower >= 0 && fc.dried_flower <= 6)) &&
+        (!('sparkle_star' in fc) || (fc.sparkle_star is int && fc.sparkle_star >= 0 && fc.sparkle_star <= 6)) &&
+        (!('letter_initial' in fc) || (fc.letter_initial is int && fc.letter_initial >= 0 && fc.letter_initial <= 6));
+    }
+
+    function isValidFrameCharmItem(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'type', 'x', 'y']) &&
+        item.keys().hasOnly(['id', 'type', 'x', 'y', 'rot']) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 24 &&
+        item.type in [
+          'ribbon_bow', 'bear_charm', 'pearl_heart',
+          'dried_flower', 'sparkle_star', 'letter_initial'
+        ] &&
+        item.x is number && item.x >= 0 && item.x <= 260 &&
+        item.y is number && item.y >= 0 && item.y <= 306 &&
+        (!('rot' in item) || (item.rot is number && item.rot >= -90 && item.rot <= 90));
+    }
+
+    function isValidFrameCharmLayout(layout) {
+      return layout is list && layout.size() <= 6 &&
+        (layout.size() < 1 || isValidFrameCharmItem(layout[0])) &&
+        (layout.size() < 2 || isValidFrameCharmItem(layout[1])) &&
+        (layout.size() < 3 || isValidFrameCharmItem(layout[2])) &&
+        (layout.size() < 4 || isValidFrameCharmItem(layout[3])) &&
+        (layout.size() < 5 || isValidFrameCharmItem(layout[4])) &&
+        (layout.size() < 6 || isValidFrameCharmItem(layout[5]));
+    }
+
+    function isValidCard(data, code) {
+      return data.keys().hasAll([
+          'code', 'edition', 'status', 'is_completed',
+          'recipient_name', 'sender_name', 'message', 'images', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'edition', 'category', 'status', 'is_completed',
+          'recipient_name', 'sender_name', 'message', 'images', 'extra_data',
+          'is_tshirt_order', 'is_couple_tee', 'pair_code', 'edition_serial', 'addon_serial',
+          'shirt_size', 'tee_style', 'tee_edition_year', 'bag_edition_year', 'has_keychain_addon', 'keychain_year',
+          'product_type', 'bear_edition_year',
+          'sticker_style', 'sticker_year', 'has_sticker_addon',
+          'frame_style', 'frame_charms', 'frame_charm_layout', 'frame_initial',
+          'shipping_info', 'shipping_fee', 'total_paid', 'bear_customization',
+          'trans_ref', 'created_at', 'completed_at'
+        ]) &&
+        isValidPin(data.code) && data.code == code &&
+        isValidFestival(data.edition) &&
+        (!('category' in data) || data.category in ['seasonal', 'occasion', 'special']) &&
+        data.status in ['paid', 'completed'] &&
+        data.is_completed is bool &&
+        data.recipient_name is string && data.recipient_name.size() <= 100 &&
+        data.sender_name is string && data.sender_name.size() <= 100 &&
+        data.message is string && data.message.size() <= 800 &&
+        isValidCardImages(data.images) &&
+        (!('extra_data' in data) || isValidExtraData(data.extra_data)) &&
+        (!('is_tshirt_order' in data) || data.is_tshirt_order is bool) &&
+        (!('is_couple_tee' in data) || data.is_couple_tee is bool) &&
+        (!('pair_code' in data) || isValidPin(data.pair_code)) &&
+        (!('edition_serial' in data) || (data.edition_serial is string && data.edition_serial.size() <= 24)) &&
+        (!('addon_serial' in data) || (data.addon_serial is string && data.addon_serial.size() <= 24)) &&
+        (!('shirt_size' in data) || data.shirt_size in ['S', 'M', 'L', 'XL', 'Oversize']) &&
+        (!('tee_style' in data) || data.tee_style in ['custom', 'annual']) &&
+        (!('tee_edition_year' in data) || data.tee_edition_year in ['2026', '2027']) &&
+        (!('bag_edition_year' in data) || data.bag_edition_year in ['2026', '2027']) &&
+        (!('has_keychain_addon' in data) || data.has_keychain_addon is bool) &&
+        (!('keychain_year' in data) || data.keychain_year in ['2026', '2027']) &&
+        (!('product_type' in data) || data.product_type in ['annual_plush_bear']) &&
+        (!('bear_edition_year' in data) || data.bear_edition_year in ['2026', '2027']) &&
+        (!('sticker_style' in data) || data.sticker_style in ['annual', 'custom']) &&
+        (!('sticker_year' in data) || data.sticker_year in ['2026', '2027']) &&
+        (!('has_sticker_addon' in data) || data.has_sticker_addon is bool) &&
+        (!('frame_style' in data) || data.frame_style in ['clear_minimal', 'cream_white']) &&
+        (!('frame_charms' in data) || isValidFrameCharms(data.frame_charms)) &&
+        (!('frame_charm_layout' in data) || isValidFrameCharmLayout(data.frame_charm_layout)) &&
+        (!('frame_initial' in data) || (data.frame_initial is string && data.frame_initial.size() <= 4)) &&
+        (!('shipping_info' in data) || isValidShippingInfo(data.shipping_info)) &&
+        (!('shipping_fee' in data) || isValidPrice(data.shipping_fee)) &&
+        (!('total_paid' in data) || (data.total_paid is number && data.total_paid >= 0 && data.total_paid <= 1000000)) &&
+        (!('bear_customization' in data) || isValidBearCustomization(data.bear_customization)) &&
+        (!('trans_ref' in data) || (data.trans_ref is string && isValidId(data.trans_ref))) &&
+        data.created_at is timestamp &&
+        (!('completed_at' in data) || data.completed_at is timestamp);
+    }
+
+    function isValidInventory(data, sku) {
+      return data.keys().hasAll(['sku', 'limit', 'sold', 'updated_at']) &&
+        data.keys().hasOnly(['sku', 'limit', 'sold', 'last_trans_ref', 'updated_at']) &&
+        isValidInventorySku(data.sku) && data.sku == sku &&
+        data.limit is int && data.limit >= 0 && data.limit <= 10000 &&
+        data.sold is int && data.sold >= 0 && data.sold <= data.limit &&
+        (!('last_trans_ref' in data) || (data.last_trans_ref is string && isValidId(data.last_trans_ref))) &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidUsedSlip(data) {
+      return data.keys().hasAll(['code', 'verified_at']) &&
+        data.keys().hasOnly(['code', 'amount', 'verified_at']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 120 &&
+        (!('amount' in data) || (data.amount is number && data.amount >= 0 && data.amount <= 1000000)) &&
+        data.verified_at is timestamp;
+    }
+
+    // --- Collection: settings ---
+    match /settings/{docId} {
+      allow get: if docId == 'store_config';
+      allow list: if false;
+      allow create, update: if docId == 'store_config' && isAdmin() && isValidStoreConfig(incoming());
+      allow delete: if false;
+    }
+
+    // --- Collection: cards (Document ID = exact 4-digit PIN) ---
+    match /cards/{code} {
+      // Single-doc lookup by exact 4-digit PIN; listing all cards strictly restricted to admins.
+      allow get: if isValidPin(code);
+      allow list: if isAdmin();
+
+      // Create: admin directly, or customer atomically alongside verified used_slips/{transRef}.
+      allow create: if isValidPin(code) &&
+        isValidCard(incoming(), code) &&
+        incoming().created_at == request.time && (
+          isAdmin() || (
+            incoming().status == 'paid' &&
+            incoming().is_completed == false &&
+            incoming().images.size() == 0 &&
+            'trans_ref' in incoming() &&
+            existsAfter(/databases/$(database)/documents/used_slips/$(incoming().trans_ref))
+          )
+        );
+
+      // Update: validation helper wraps all branches; terminal lock once completed (except admin).
+      allow update: if isValidPin(code) &&
+        isValidCard(incoming(), code) &&
+        incoming().code == existing().code &&
+        incoming().created_at == existing().created_at &&
+        incoming().edition == existing().edition && (
+          isAdmin() || (
+            // Action 1: Sender completes and seals an unfinished paid card once (terminal lock)
+            existing().is_completed == false &&
+            existing().status == 'paid' &&
+            incoming().is_completed == true &&
+            incoming().status == 'completed' &&
+            incoming().completed_at == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'recipient_name', 'sender_name', 'message', 'images',
+              'extra_data', 'status', 'is_completed', 'completed_at'
+            ])
+          ) || (
+            // Action 2: Friends collaborate on an unsealed group_card before sealing
+            existing().edition == 'group_card' &&
+            existing().is_completed == false &&
+            existing().status == 'paid' &&
+            incoming().is_completed == false &&
+            incoming().status == 'paid' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'recipient_name', 'sender_name', 'message', 'images', 'extra_data'
+            ])
+          )
+        );
+
+      allow delete: if isValidPin(code) && isAdmin();
+    }
+
+    // --- Collection: used_slips (Document ID = Transaction Ref) ---
+    match /used_slips/{transRef} {
+      allow get: if isValidId(transRef);
+      allow list: if isAdmin();
+      allow create: if isValidId(transRef) &&
+        isValidUsedSlip(incoming()) &&
+        incoming().verified_at == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // --- Collection: inventory (Limited Physical Edition Stock Quotas) ---
+    match /inventory/{sku} {
+      allow get: if isValidInventorySku(sku);
+      allow list: if true;
+      allow create: if isValidInventorySku(sku) &&
+        isValidInventory(incoming(), sku) &&
+        incoming().updated_at == request.time && (
+          isAdmin() || (
+            ((sku == 'handmade_frame' && incoming().limit == 50) || (sku != 'handmade_frame' && incoming().limit == 100)) &&
+            incoming().sold >= 1 &&
+            incoming().sold <= 10 &&
+            incoming().sold <= incoming().limit &&
+            'last_trans_ref' in incoming() &&
+            !exists(/databases/$(database)/documents/used_slips/$(incoming().last_trans_ref)) &&
+            existsAfter(/databases/$(database)/documents/used_slips/$(incoming().last_trans_ref))
+          )
+        );
+      allow update: if isValidInventorySku(sku) &&
+        isValidInventory(incoming(), sku) &&
+        incoming().updated_at == request.time && (
+          isAdmin() || (
+            incoming().limit == existing().limit &&
+            incoming().sold > existing().sold &&
+            incoming().sold <= existing().sold + 10 &&
+            incoming().sold <= incoming().limit &&
+            'last_trans_ref' in incoming() &&
+            !exists(/databases/$(database)/documents/used_slips/$(incoming().last_trans_ref)) &&
+            existsAfter(/databases/$(database)/documents/used_slips/$(incoming().last_trans_ref)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['sold', 'last_trans_ref', 'updated_at'])
+          )
+        );
+      allow delete: if isValidInventorySku(sku) && isAdmin();
+    }
+
+    // --- Collection: admins ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+  }
+}

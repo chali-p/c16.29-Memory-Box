@@ -1,0 +1,6 @@
+{
+  "name": "c16.29 | Memory Box",
+  "description": "Digital memory card shop with custom festival bear mascots, 4-digit PIN cards, AI slip verification, interactive mini-game, and 9:16 video export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

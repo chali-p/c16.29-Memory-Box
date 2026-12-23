@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Noto Sans Thai", Georgia, serif;
+  --font-sans: "DM Sans", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FAF6F0;
+    color: #2A2421;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+/* Soft subtle paper grain overlay */
+.paper-grain {
+  background-image: radial-gradient(rgba(42, 36, 33, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Bear belly heart gentle pulse */
+@keyframes heartPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.13);
+  }
+  70% {
+    transform: scale(1.03);
+  }
+}
+
+.animate-heart-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heartPulse 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Gift box gentle shake */
+@keyframes giftWobble {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-4deg) scale(1.03); }
+  40% { transform: rotate(4deg) scale(1.04); }
+  60% { transform: rotate(-2.5deg) scale(1.02); }
+  80% { transform: rotate(2deg) scale(1.01); }
+}
+
+.animate-gift-wobble {
+  animation: giftWobble 1.7s ease-in-out infinite;
+}
+
+/* Gentle floating snow / sparkles */
+@keyframes gentleDrift {
+  0% { transform: translateY(-6px) translateX(0px); opacity: 0.25; }
+  50% { transform: translateY(8px) translateX(4px); opacity: 0.7; }
+  100% { transform: translateY(-6px) translateX(0px); opacity: 0.25; }
+}
+
+.animate-gentle-drift {
+  animation: gentleDrift 5.5s ease-in-out infinite;
+}
+
+/* Magic wand onboarding tap cue pointing at the bear's heart */
+@keyframes wandNudge {
+  0%, 100% {
+    transform: translate(10px, 10px) rotate(6deg) scale(1);
+  }
+  42% {
+    transform: translate(0px, 0px) rotate(-6deg) scale(0.96);
+  }
+  55% {
+    transform: translate(2px, 2px) rotate(-2deg) scale(1);
+  }
+}
+
+.animate-wand-nudge {
+  transform-origin: bottom right;
+  animation: wandNudge 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes heartRipple {
+  0%, 36% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  46% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  92%, 100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.animate-heart-ripple {
+  animation: heartRipple 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes magicTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18) rotate(12deg);
+  }
+}
+
+.animate-magic-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: magicTwinkle 2.4s ease-in-out infinite;
+}
+
+@keyframes magicFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-magic-float {
+  animation: magicFloat 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-heart-pulse,
+  .animate-gift-wobble,
+  .animate-gentle-drift,
+  .animate-wand-nudge,
+  .animate-heart-ripple,
+  .animate-magic-twinkle,
+  .animate-magic-float {
+    animation: none;
+  }
+}
